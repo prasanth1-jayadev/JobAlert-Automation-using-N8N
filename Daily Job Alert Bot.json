@@ -1,0 +1,130 @@
+{
+  "name": "Daily Job Alert Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "0436dd68-86ee-4f8f-8753-2360dc42e243",
+      "name": "Every Morning 8 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://remoteok.com/api",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "ac5afd40-060d-47c1-8b85-73ff7fc4bca8",
+      "name": "Fetch Jobs (RemoteOK)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// RemoteOK returns an array; the first element is a legal/metadata object.\n// Whole-word / phrase matching for genuine MERN / full-stack roles.\nconst patterns = [\n  /\\bmern\\b/, /full[ -]?stack/, /\\breact(?:\\.?js)?\\b/, /\\bnode(?:\\.?js)?\\b/,\n  /\\bmongodb\\b/, /\\bexpress(?:\\.?js)?\\b/, /\\bnext\\.?js\\b/, /\\bjavascript\\b/, /\\btypescript\\b/\n];\n\nconst rows = items.map(i => i.json).filter(j => j && (j.position || j.title));\n\nconst matched = [];\nfor (const job of rows) {\n  const title = (job.position || job.title || '').toLowerCase();\n  const tagStr = (Array.isArray(job.tags) ? job.tags.join(' ') : (job.tags || '')).toLowerCase();\n  // Only match against title + tags (not the free-text description) to avoid noise.\n  const haystack = title + ' ' + tagStr;\n  const isDevRole = /(developer|engineer|programmer|full[ -]?stack|frontend|front[ -]?end|backend|back[ -]?end|software)/.test(title);\n  if (isDevRole && patterns.some(p => p.test(haystack))) {\n    matched.push(job);\n  }\n}\n\nconst top = matched.slice(0, 10);\n\nlet message;\nif (top.length === 0) {\n  message = '🤖 Daily Job Alert\\n\\nNo new MERN / Full-Stack jobs found today.';\n} else {\n  const lines = top.map((job, idx) => {\n    const title = job.position || job.title || 'Untitled role';\n    const company = job.company ? ' @ ' + job.company : '';\n    const url = job.url || job.apply_url || '';\n    return (idx + 1) + '. ' + title + company + (url ? '\\n   ' + url : '');\n  });\n  message = '🤖 Daily Job Alert — ' + top.length + ' MERN / Full-Stack jobs\\n\\n' + lines.join('\\n\\n');\n}\n\nreturn [{ json: { message, count: top.length } }];"
+      },
+      "id": "f88edb4b-83ea-49f6-83b8-1f66f111db92",
+      "name": "Filter MERN Jobs & Build Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "5550109112",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "8bf448ff-ebeb-4298-8f80-d96fdb9ea66a",
+      "name": "Send Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        0
+      ],
+      "webhookId": "3e3d48dc-aee3-4421-b778-cfd506b5496f",
+      "credentials": {
+        "telegramApi": {
+          "id": "LhJdVgoh56MYyJNE",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every Morning 8 AM": {
+      "main": [
+        [
+          {
+            "node": "Fetch Jobs (RemoteOK)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Jobs (RemoteOK)": {
+      "main": [
+        [
+          {
+            "node": "Filter MERN Jobs & Build Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter MERN Jobs & Build Message": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "54a4b784-eccd-4609-9f2b-f11bd44810a6",
+  "meta": {
+    "instanceId": "9cfcf308c0e05c67e6d719ee3db910b14338c388cd1743c1604333e95d8c40df"
+  },
+  "nodeGroups": [],
+  "id": "a4mxZF73KQt48U94",
+  "tags": []
+}
